@@ -1,0 +1,27 @@
+{
+  "name": "react-native-markdown-native",
+  "version": "1.0.0",
+  "description": "Native markdown rendering for React Native",
+  "main": "src/index.tsx",
+  "source": "src/index.tsx",
+  "author": "Sandeep Mansotra",
+  "license": "MIT",
+  "homepage": "https://github.com/sandeepmansotra/react-native-markdown-native",
+  "files": [
+    "src",
+    "android",
+    "ios",
+    "react-native.config.js",
+    "package.json",
+    "*.podspec"
+  ],
+  "peerDependencies": {
+    "react": "*",
+    "react-native": "*"
+  },
+  "devDependencies": {
+    "@types/react": "*",
+    "@types/react-native": "*",
+    "typescript": "^4.0.0"
+  }
+}
