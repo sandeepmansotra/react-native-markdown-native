@@ -11,7 +11,7 @@ Pod::Spec.new do |s|
   s.authors      = package["author"]
 
   s.platforms    = { :ios => "11.0" }
-  s.source       = { :git => "https://github.com/github_account/react-native-markdown-native.git", :tag => "#{s.version}" }
+  s.source       = { :git => "https://github.com/sandeepmansotra/react-native-markdown-native.git", :tag => "#{s.version}" }
 
   s.source_files = "ios/**/*.{h,m,mm,swift}"
 

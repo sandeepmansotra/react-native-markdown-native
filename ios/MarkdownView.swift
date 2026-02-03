@@ -112,7 +112,7 @@ class MarkdownView: UITextView {
             return
         }
         
-        }
+
         
         let textColor = resolveColor(markdownColor) ?? UIColor.black
         let fontSize = markdownFontSize > 0 ? markdownFontSize : 16.0
@@ -120,7 +120,7 @@ class MarkdownView: UITextView {
         let boldFont = UIFont.boldSystemFont(ofSize: fontSize)
         let italicFont = UIFont.italicSystemFont(ofSize: fontSize)
         
-        let italicFont = UIFont.italicSystemFont(ofSize: fontSize)
+
         
         let attributedString = parseMarkdownManually(
             markdownText,
@@ -146,7 +146,7 @@ class MarkdownView: UITextView {
     private func parseMarkdownManually(_ text: String, font: UIFont, boldFont: UIFont, italicFont: UIFont, color: UIColor, fontSize: CGFloat) -> NSAttributedString {
         let result = NSMutableAttributedString()
         
-        let result = NSMutableAttributedString()
+
         
         let lines = text.components(separatedBy: "\n")
         
@@ -154,7 +154,9 @@ class MarkdownView: UITextView {
             let isEmpty = line.trimmingCharacters(in: .whitespaces).isEmpty
             let isListItem = isListLine(line)
             
+
             let isPrevNonEmptyLineList = isPrevNonEmptyList(lines: lines, currentIndex: index)
+            let isNextNonEmptyLineList = isNextNonEmptyList(lines: lines, currentIndex: index)
             
             if isEmpty {
                 if index < lines.count - 1 {
@@ -163,7 +165,7 @@ class MarkdownView: UITextView {
                 continue
             }
             
-            }
+
             
             var spacingAfter: CGFloat = markdownParagraphSpacing
             
@@ -187,7 +189,7 @@ class MarkdownView: UITextView {
             )
             result.append(processedLine)
             
-            result.append(processedLine)
+
             
             if index < lines.count - 1 {
                 result.append(NSAttributedString(string: "\n"))
@@ -218,7 +220,7 @@ class MarkdownView: UITextView {
     }
     
     private func isListLine(_ line: String) -> Bool {
-    private func isListLine(_ line: String) -> Bool {
+
         if line.range(of: "^\\d+\\.\\s+", options: .regularExpression) != nil {
             return true
         }
@@ -228,9 +230,6 @@ class MarkdownView: UITextView {
         return false
     }
     
-    private func processLine(_ line: String, font: UIFont, boldFont: UIFont, italicFont: UIFont, color: UIColor, fontSize: CGFloat, spacingBefore: CGFloat, spacingAfter: CGFloat) -> NSAttributedString {
-        var text = line
-        
     private func processLine(_ line: String, font: UIFont, boldFont: UIFont, italicFont: UIFont, color: UIColor, fontSize: CGFloat, spacingBefore: CGFloat, spacingAfter: CGFloat) -> NSAttributedString {
         var text = line
         
@@ -245,8 +244,7 @@ class MarkdownView: UITextView {
             .paragraphStyle: baseParagraphStyle
         ]
         
-            .paragraphStyle: baseParagraphStyle
-        ]
+
         
         if let headerMatch = text.range(of: "^#{1,6}\\s+", options: .regularExpression) {
             let headerLevel = text[headerMatch].filter { $0 == "#" }.count
@@ -271,14 +269,13 @@ class MarkdownView: UITextView {
             return applyInlineFormatting(to: text, baseAttributes: attributes, boldFont: UIFont.boldSystemFont(ofSize: headerSize), italicFont: UIFont.italicSystemFont(ofSize: headerSize))
         }
         
-            return applyInlineFormatting(to: text, baseAttributes: attributes, boldFont: UIFont.boldSystemFont(ofSize: headerSize), italicFont: UIFont.italicSystemFont(ofSize: headerSize))
-        }
+
         
         if let listMatch = text.range(of: "^\\d+\\.\\s+", options: .regularExpression) {
             let prefix = String(text[listMatch])
             let content = String(text[listMatch.upperBound...])
             
-            let content = String(text[listMatch.upperBound...])
+
             
             let prefixSize = (prefix as NSString).size(withAttributes: [.font: font])
             let bulletIndent = markdownBulletIndent > 0 ? markdownBulletIndent : prefixSize.width
@@ -298,12 +295,12 @@ class MarkdownView: UITextView {
             return result
         }
         
-        }
+
         
         if let bulletMatch = text.range(of: "^[-*+]\\s+", options: .regularExpression) {
             let content = String(text[bulletMatch.upperBound...])
             
-            let content = String(text[bulletMatch.upperBound...])
+
             
             let bulletPrefix = "• "
             
@@ -325,15 +322,9 @@ class MarkdownView: UITextView {
             return result
         }
         
-            return result
-        }
-        
         return applyInlineFormatting(to: text, baseAttributes: attributes, boldFont: boldFont, italicFont: italicFont)
     }
     
-    private func applyInlineFormatting(to text: String, baseAttributes: [NSAttributedString.Key: Any], boldFont: UIFont, italicFont: UIFont) -> NSAttributedString {
-        let result = NSMutableAttributedString(string: text, attributes: baseAttributes)
-        
     private func applyInlineFormatting(to text: String, baseAttributes: [NSAttributedString.Key: Any], boldFont: UIFont, italicFont: UIFont) -> NSAttributedString {
         let result = NSMutableAttributedString(string: text, attributes: baseAttributes)
         
@@ -351,15 +342,14 @@ class MarkdownView: UITextView {
     }
     
     private func applyLinkPattern(to attributedString: NSMutableAttributedString, baseAttributes: [NSAttributedString.Key: Any]) {
-    private func applyLinkPattern(to attributedString: NSMutableAttributedString, baseAttributes: [NSAttributedString.Key: Any]) {
+
         let linkPattern = "\\[([^\\]]+)\\]\\(([^)]+)\\)"
         guard let regex = try? NSRegularExpression(pattern: linkPattern, options: []) else { return }
         
         let fullRange = NSRange(location: 0, length: attributedString.length)
         let matches = regex.matches(in: attributedString.string, options: [], range: fullRange)
         
-        let fullRange = NSRange(location: 0, length: attributedString.length)
-        let matches = regex.matches(in: attributedString.string, options: [], range: fullRange)
+
         
         let linkColor = resolveColor(markdownLinkColor) ?? UIColor.systemBlue
         
@@ -374,8 +364,7 @@ class MarkdownView: UITextView {
             let linkText = (attributedString.string as NSString).substring(with: textRange)
             let urlString = (attributedString.string as NSString).substring(with: urlRange)
             
-            let linkText = (attributedString.string as NSString).substring(with: textRange)
-            let urlString = (attributedString.string as NSString).substring(with: urlRange)
+
             
             var linkAttributes = baseAttributes
             linkAttributes[.foregroundColor] = linkColor
@@ -387,7 +376,7 @@ class MarkdownView: UITextView {
             
             let formattedLink = NSAttributedString(string: linkText, attributes: linkAttributes)
             
-            let formattedLink = NSAttributedString(string: linkText, attributes: linkAttributes)
+
             
             attributedString.replaceCharacters(in: match.range, with: formattedLink)
         }

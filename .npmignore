@@ -1,0 +1,21 @@
+# General
+.DS_Store
+.git
+.github
+.gitignore
+.vscode
+.idea
+
+# Build artifacts
+lib/
+!lib/
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# Project specific
+examples/
+coverage/
+__tests__/
+src/
+tsconfig.json

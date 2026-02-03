@@ -1,9 +1,9 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback } from 'react';
 import {
   requireNativeComponent,
   ViewProps,
   NativeSyntheticEvent,
-} from "react-native";
+} from 'react-native';
 
 export type NativeMarkdownSizeEvent = {
   width: number;
@@ -28,25 +28,26 @@ export interface NativeMarkdownViewProps extends ViewProps {
   markdownListSpacingBefore?: number; // Space above list section
   markdownListSpacingAfter?: number; // Space below list section
   onNativeSizeChange?: (
-    event: NativeSyntheticEvent<NativeMarkdownSizeEvent>,
+    event: NativeSyntheticEvent<NativeMarkdownSizeEvent>
   ) => void;
 }
 
 const NativeMarkdownView =
-  requireNativeComponent<NativeMarkdownViewProps>("MarkdownView");
+  requireNativeComponent<NativeMarkdownViewProps>('MarkdownView');
 
 export const MarkdownView: React.FC<NativeMarkdownViewProps> = (props) => {
+  const { onNativeSizeChange } = props;
   const [nativeHeight, setNativeHeight] = useState<number>(0);
 
   // Default values
   const defaultProps = {
     markdownFontSize: 16,
-    markdownColor: "#000000",
+    markdownColor: '#000000',
     markdownFontFamily: undefined,
-    markdownSelectionColor: "#ACCEF7",
+    markdownSelectionColor: '#ACCEF7',
     markdownScrollEnabled: false,
     markdownSelectable: true,
-    markdownLinkColor: "#007AFF",
+    markdownLinkColor: '#007AFF',
     markdownLineSpacing: 0,
     markdownParagraphSpacing: 0,
     markdownBulletIndent: 20,
@@ -67,9 +68,9 @@ export const MarkdownView: React.FC<NativeMarkdownViewProps> = (props) => {
       if (height > 0 && Math.abs(height - nativeHeight) > 0.5) {
         setNativeHeight(height);
       }
-      props.onNativeSizeChange?.(event);
+      onNativeSizeChange?.(event);
     },
-    [nativeHeight, props.onNativeSizeChange],
+    [nativeHeight, onNativeSizeChange]
   );
 
   // Use nativeHeight if available, otherwise minHeight ensures visibility
