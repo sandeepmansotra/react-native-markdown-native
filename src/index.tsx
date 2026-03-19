@@ -1,9 +1,10 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import {
   requireNativeComponent,
   ViewProps,
   NativeSyntheticEvent,
 } from 'react-native';
+import { MarkdownRules, DEFAULT_MARKDOWN_RULES } from './types';
 
 export type NativeMarkdownSizeEvent = {
   width: number;
@@ -18,28 +19,49 @@ export interface NativeMarkdownViewProps extends ViewProps {
   markdownSelectionColor?: string;
   markdownScrollEnabled?: boolean;
   markdownSelectable?: boolean;
-  // Customization props
+  // Customization props (deprecated - use markdownRules instead)
   markdownLinkColor?: string;
   markdownLineSpacing?: number;
   markdownParagraphSpacing?: number;
   markdownBulletIndent?: number;
-  // List styling props
+  // List styling props (deprecated - use markdownRules instead)
   markdownListLeftInset?: number; // Left margin for bullets
   markdownListSpacingBefore?: number; // Space above list section
   markdownListSpacingAfter?: number; // Space below list section
+  // New rules-based styling system
+  markdownRules?: MarkdownRules;
+  // Serialized rules for native (internal use)
+  markdownRulesJson?: string;
   onNativeSizeChange?: (
     event: NativeSyntheticEvent<NativeMarkdownSizeEvent>
   ) => void;
 }
 
+// Re-export types for convenience
+export type { MarkdownRules, MarkdownElementStyle } from './types';
+export { MarkdownElementType, DEFAULT_MARKDOWN_RULES } from './types';
+
 const NativeMarkdownView =
   requireNativeComponent<NativeMarkdownViewProps>('MarkdownView');
 
 export const MarkdownView: React.FC<NativeMarkdownViewProps> = (props) => {
-  const { onNativeSizeChange } = props;
+  const { onNativeSizeChange, markdownRules } = props;
   const [nativeHeight, setNativeHeight] = useState<number>(0);
 
-  // Default values
+  // Merge user rules with defaults
+  const finalRules = useMemo(() => {
+    if (!markdownRules) {
+      return DEFAULT_MARKDOWN_RULES;
+    }
+    return { ...DEFAULT_MARKDOWN_RULES, ...markdownRules };
+  }, [markdownRules]);
+
+  // Serialize rules to JSON for native modules
+  const rulesJson = useMemo(() => {
+    return JSON.stringify(finalRules);
+  }, [finalRules]);
+
+  // Default values (maintained for backward compatibility)
   const defaultProps = {
     markdownFontSize: 16,
     markdownColor: '#000000',
@@ -56,7 +78,11 @@ export const MarkdownView: React.FC<NativeMarkdownViewProps> = (props) => {
     markdownListSpacingAfter: 0,
   };
 
-  const mergedProps = { ...defaultProps, ...props };
+  const mergedProps = {
+    ...defaultProps,
+    ...props,
+    markdownRulesJson: rulesJson,
+  };
 
   const fontSize = mergedProps.markdownFontSize;
   // Minimum height based on font size (single line)

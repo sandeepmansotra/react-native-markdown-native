@@ -97,5 +97,11 @@ public class MarkdownViewManager extends SimpleViewManager<MarkdownView> {
     public void setMarkdownListSpacingAfter(MarkdownView view, float spacing) {
         view.setMarkdownListSpacingAfter(spacing);
     }
+
+    // New rules-based styling system
+    @ReactProp(name = "markdownRulesJson")
+    public void setMarkdownRulesJson(MarkdownView view, String rulesJson) {
+        view.setMarkdownRulesJson(rulesJson);
+    }
 }
 

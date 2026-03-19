@@ -18,6 +18,8 @@ RCT_EXPORT_VIEW_PROPERTY(markdownBulletIndent, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(markdownListLeftInset, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(markdownListSpacingBefore, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(markdownListSpacingAfter, CGFloat)
+// New rules-based styling system
+RCT_EXPORT_VIEW_PROPERTY(markdownRulesJson, NSString)
 RCT_EXPORT_VIEW_PROPERTY(onNativeSizeChange, RCTDirectEventBlock)
 
 @end

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ViewProps, NativeSyntheticEvent } from 'react-native';
+import { MarkdownRules } from './types';
 export type NativeMarkdownSizeEvent = {
   width: number;
   height: number;
@@ -19,9 +20,13 @@ export interface NativeMarkdownViewProps extends ViewProps {
   markdownListLeftInset?: number;
   markdownListSpacingBefore?: number;
   markdownListSpacingAfter?: number;
+  markdownRules?: MarkdownRules;
+  markdownRulesJson?: string;
   onNativeSizeChange?: (
     event: NativeSyntheticEvent<NativeMarkdownSizeEvent>
   ) => void;
 }
+export type { MarkdownRules, MarkdownElementStyle } from './types';
+export { MarkdownElementType, DEFAULT_MARKDOWN_RULES } from './types';
 export declare const MarkdownView: React.FC<NativeMarkdownViewProps>;
 //# sourceMappingURL=index.d.ts.map

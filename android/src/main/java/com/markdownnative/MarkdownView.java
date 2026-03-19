@@ -42,6 +42,10 @@ public class MarkdownView extends TextView {
     private float listLeftInset = 0f;
     private float listSpacingBefore = 0f;
     private float listSpacingAfter = 0f;
+    
+    // Rules-based styling system
+    private String markdownRulesJson = "";
+    private org.json.JSONObject parsedRules = null;
 
     public MarkdownView(Context context) {
         super(context);
@@ -53,9 +57,43 @@ public class MarkdownView extends TextView {
     }
     
     private void rebuildMarkwon() {
-        final int finalBulletIndent = bulletIndent > 0 ? (int) PixelUtil.toPixelFromDIP(bulletIndent) : (int) PixelUtil.toPixelFromDIP(16);
-        final int finalListLeftInset = (int) PixelUtil.toPixelFromDIP(listLeftInset);
-        final int finalLinkColor = linkColor;
+        // Get values from rules if available, otherwise use defaults
+        final int finalBulletIndent = parsedRules != null ? 
+            (int) PixelUtil.toPixelFromDIP(getRuleFloatValue("listItem", "bulletIndent", bulletIndent > 0 ? bulletIndent : 16f)) :
+            bulletIndent > 0 ? (int) PixelUtil.toPixelFromDIP(bulletIndent) : (int) PixelUtil.toPixelFromDIP(16);
+            
+        final int finalListLeftInset = parsedRules != null ?
+            (int) PixelUtil.toPixelFromDIP(getRuleFloatValue("listItem", "listLeftInset", listLeftInset)) :
+            (int) PixelUtil.toPixelFromDIP(listLeftInset);
+            
+        final int finalLinkColor = parsedRules != null ?
+            getRuleColorValue("link", "color", linkColor) :
+            linkColor;
+        
+        // Get heading size multipliers from rules or use defaults
+        final float[] headingMultipliers = new float[6];
+        for (int i = 0; i < 6; i++) {
+            String headingType = "heading" + (i + 1);
+            float defaultSize;
+            switch (i) {
+                case 0: defaultSize = 32f; break;  // H1
+                case 1: defaultSize = 28f; break;  // H2
+                case 2: defaultSize = 24f; break;  // H3
+                case 3: defaultSize = 20f; break;  // H4
+                case 4: defaultSize = 18f; break;  // H5
+                case 5: defaultSize = 16f; break;  // H6
+                default: defaultSize = 16f;
+            }
+            
+            if (parsedRules != null) {
+                float ruleSize = getRuleFloatValue(headingType, "fontSize", defaultSize);
+                // Convert to multiplier based on base font size (16)
+                headingMultipliers[i] = ruleSize / 16f;
+            } else {
+                // Use default multipliers
+                headingMultipliers[i] = defaultSize / 16f;
+            }
+        }
         
         this.markwon = Markwon.builder(context)
             .usePlugin(HtmlPlugin.create())
@@ -67,14 +105,7 @@ public class MarkdownView extends TextView {
                        .bulletWidth(finalBulletIndent)
                        .listItemColor(markdownColor)
                        .linkColor(finalLinkColor)
-                       .headingTextSizeMultipliers(new float[]{
-                           2.0f,
-                           1.5f,
-                           1.125f,
-                           1.0f,
-                           0.81f,
-                           0.69f
-                       });
+                       .headingTextSizeMultipliers(headingMultipliers);
                  }
             })
             .build();
@@ -412,5 +443,74 @@ public class MarkdownView extends TextView {
             return super.onTouchEvent(widget, buffer, event);
         }
     }
+    
+    // MARK: - Rules Parsing and Application
+    
+    public void setMarkdownRulesJson(String rulesJson) {
+        if (rulesJson == null) rulesJson = "";
+        if (this.markdownRulesJson.equals(rulesJson)) return;
+        this.markdownRulesJson = rulesJson;
+        parseAndApplyRules();
+    }
+    
+    private void parseAndApplyRules() {
+        if (markdownRulesJson == null || markdownRulesJson.isEmpty()) {
+            parsedRules = null;
+            return;
+        }
+        
+        try {
+            parsedRules = new org.json.JSONObject(markdownRulesJson);
+            rebuildMarkwon();
+            renderMarkdown();
+        } catch (org.json.JSONException e) {
+            parsedRules = null;
+        }
+    }
+    
+    private int getRuleColorValue(String elementType, String key, int defaultValue) {
+        if (parsedRules == null) return defaultValue;
+        
+        try {
+            org.json.JSONObject element = parsedRules.optJSONObject(elementType);
+            if (element == null) return defaultValue;
+            
+            String colorStr = element.optString(key, null);
+            if (colorStr != null && !colorStr.isEmpty()) {
+                return Color.parseColor(colorStr);
+            }
+        } catch (Exception e) {
+            // Ignore parsing errors
+        }
+        
+        return defaultValue;
+    }
+    
+    private float getRuleFloatValue(String elementType, String key, float defaultValue) {
+        if (parsedRules == null) return defaultValue;
+        
+        try {
+            org.json.JSONObject element = parsedRules.optJSONObject(elementType);
+            if (element == null) return defaultValue;
+            
+            return (float) element.optDouble(key, defaultValue);
+        } catch (Exception e) {
+            return defaultValue;
+        }
+    }
+    
+    private int getRuleIntValue(String elementType, String key, int defaultValue) {
+        if (parsedRules == null) return defaultValue;
+        
+        try {
+            org.json.JSONObject element = parsedRules.optJSONObject(elementType);
+            if (element == null) return defaultValue;
+            
+            return element.optInt(key, defaultValue);
+        } catch (Exception e) {
+            return defaultValue;
+        }
+    }
 }
+
 

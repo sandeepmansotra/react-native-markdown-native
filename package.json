@@ -9,12 +9,26 @@
   "author": "Sandeep Mansotra",
   "license": "MIT",
   "homepage": "https://github.com/sandeepmansotra/react-native-markdown-native",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sandeepmansotra/react-native-markdown-native.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sandeepmansotra/react-native-markdown-native/issues"
+  },
+  "keywords": [
+    "react-native",
+    "markdown",
+    "native",
+    "text",
+    "ios",
+    "android"
+  ],
   "files": [
     "src",
     "lib",
     "android",
     "ios",
-    "cpp",
     "react-native.config.js",
     "package.json",
     "*.podspec",
@@ -31,7 +45,8 @@
     "lint": "eslint \"**/*.{js,ts,tsx}\"",
     "build": "bob build",
     "release": "release-it",
-    "prepare": "husky install && bob build"
+    "prepare": "bob build",
+    "prepublishOnly": "npm run build"
   },
   "lint-staged": {
     "*.{js,ts,tsx}": "eslint --fix",

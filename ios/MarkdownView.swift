@@ -67,6 +67,14 @@ class MarkdownView: UITextView {
         didSet { renderContent() }
     }
     
+    // New rules-based styling system
+    @objc var markdownRulesJson: String = "" {
+        didSet { parseAndApplyRules() }
+    }
+    
+    // Parsed rules storage
+    private var parsedRules: [String: [String: Any]] = [:]
+    
     // MARK: - Initialization
     
     override init(frame: CGRect, textContainer: NSTextContainer?) {
@@ -153,9 +161,7 @@ class MarkdownView: UITextView {
         for (index, line) in lines.enumerated() {
             let isEmpty = line.trimmingCharacters(in: .whitespaces).isEmpty
             let isListItem = isListLine(line)
-            
-
-            let isPrevNonEmptyLineList = isPrevNonEmptyList(lines: lines, currentIndex: index)
+                        
             let isNextNonEmptyLineList = isNextNonEmptyList(lines: lines, currentIndex: index)
             
             if isEmpty {
@@ -244,50 +250,110 @@ class MarkdownView: UITextView {
             .paragraphStyle: baseParagraphStyle
         ]
         
-
         
         if let headerMatch = text.range(of: "^#{1,6}\\s+", options: .regularExpression) {
             let headerLevel = text[headerMatch].filter { $0 == "#" }.count
             text = String(text[headerMatch.upperBound...])
             
-            let headerSize: CGFloat
+            // Determine element type based on header level
+            let headerType: String
             switch headerLevel {
-            case 1: headerSize = fontSize * 2.0
-            case 2: headerSize = fontSize * 1.5
-            case 3: headerSize = fontSize * 1.25
-            case 4: headerSize = fontSize * 1.1
-            default: headerSize = fontSize
+            case 1: headerType = "heading1"
+            case 2: headerType = "heading2"
+            case 3: headerType = "heading3"
+            case 4: headerType = "heading4"
+            case 5: headerType = "heading5"
+            case 6: headerType = "heading6"
+            default: headerType = "heading6"
             }
             
-            let headerParagraph = NSMutableParagraphStyle()
-            headerParagraph.paragraphSpacingBefore = 8
-            headerParagraph.paragraphSpacing = 4
+            // Apply rules if available, otherwise use defaults
+            let headerFont = applyRulesToFont(headerType, baseSize: fontSize * (headerLevel == 1 ? 2.0 : headerLevel == 2 ? 1.5 : headerLevel == 3 ? 1.25 : headerLevel == 4 ? 1.1 : 1.0))
+            let headerColor = applyRulesToColor(headerType, defaultColor: color)
             
-            attributes[.font] = UIFont.boldSystemFont(ofSize: headerSize)
+            let headerParagraph = NSMutableParagraphStyle()
+            headerParagraph.paragraphSpacingBefore = getRuleValue(headerType, "marginTop", defaultValue: 8)
+            headerParagraph.paragraphSpacing = getRuleValue(headerType, "marginBottom", defaultValue: 4)
+            headerParagraph.lineSpacing = markdownLineSpacing
+            
+            attributes[.font] = headerFont
+            attributes[.foregroundColor] = headerColor
             attributes[.paragraphStyle] = headerParagraph
             
-            return applyInlineFormatting(to: text, baseAttributes: attributes, boldFont: UIFont.boldSystemFont(ofSize: headerSize), italicFont: UIFont.italicSystemFont(ofSize: headerSize))
+            return applyInlineFormatting(to: text, baseAttributes: attributes, boldFont: headerFont, italicFont: UIFont.italicSystemFont(ofSize: headerFont.pointSize))
         }
         
-
+        // Blockquote handling (> text)
+        if text.hasPrefix("> ") || text.hasPrefix(">") {
+            let content = text.hasPrefix("> ") ? String(text.dropFirst(2)) : String(text.dropFirst(1))
+            
+            let quoteFont = applyRulesToFont("blockquote", baseSize: fontSize)
+            let quoteColor = applyRulesToColor("blockquote", defaultColor: color)
+            
+            let quoteParagraph = NSMutableParagraphStyle()
+            quoteParagraph.paragraphSpacingBefore = getRuleValue("blockquote", "marginTop", defaultValue: 8)
+            quoteParagraph.paragraphSpacing = getRuleValue("blockquote", "marginBottom", defaultValue: 8)
+            quoteParagraph.lineSpacing = markdownLineSpacing
+            
+            // Apply left border effect with padding
+            let leftInset: CGFloat = getRuleValue("blockquote", "paddingLeft", defaultValue: 12)
+            let marginLeft: CGFloat = getRuleValue("blockquote", "marginLeft", defaultValue: 16)
+            quoteParagraph.firstLineHeadIndent = marginLeft + leftInset
+            quoteParagraph.headIndent = marginLeft + leftInset
+            
+            attributes[.font] = quoteFont
+            attributes[.foregroundColor] = quoteColor
+            attributes[.paragraphStyle] = quoteParagraph
+            
+            // Background color for blockquote
+            if let bgColorStr: String = getRuleValue("blockquote", "backgroundColor", defaultValue: nil),
+               let bgColor = resolveColor(bgColorStr) {
+                attributes[.backgroundColor] = bgColor
+            }
+            
+            return applyInlineFormatting(to: content, baseAttributes: attributes, boldFont: boldFont, italicFont: italicFont)
+        }
+        
+        // Horizontal rule handling (---, ***, ___)
+        if text.range(of: "^[-*_]{3,}$", options: .regularExpression) != nil {
+            let hrParagraph = NSMutableParagraphStyle()
+            hrParagraph.paragraphSpacingBefore = getRuleValue("hr", "marginTop", defaultValue: 16)
+            hrParagraph.paragraphSpacing = getRuleValue("hr", "marginBottom", defaultValue: 16)
+            
+            attributes[.paragraphStyle] = hrParagraph
+            
+            // Create a visual line
+            let lineText = "─────────────────────────────────────"
+            let lineColor = getRuleValue("hr", "borderBottomColor", defaultValue: "#CCCCCC")
+            if let color = resolveColor(lineColor) {
+                attributes[.foregroundColor] = color
+            }
+            
+            return NSAttributedString(string: lineText, attributes: attributes)
+        }
+        
         
         if let listMatch = text.range(of: "^\\d+\\.\\s+", options: .regularExpression) {
             let prefix = String(text[listMatch])
             let content = String(text[listMatch.upperBound...])
             
-
+            // Apply rules for ordered list items
+            let itemFont = applyRulesToFont("orderedListItem", baseSize: fontSize)
+            let itemColor = applyRulesToColor("orderedListItem", defaultColor: color)
             
-            let prefixSize = (prefix as NSString).size(withAttributes: [.font: font])
-            let bulletIndent = markdownBulletIndent > 0 ? markdownBulletIndent : prefixSize.width
-            let leftInset = markdownListLeftInset
+            let prefixSize = (prefix as NSString).size(withAttributes: [.font: itemFont])
+            let bulletIndent = getRuleValue("orderedListItem", "bulletIndent", defaultValue: markdownBulletIndent > 0 ? markdownBulletIndent : prefixSize.width)
+            let leftInset = getRuleValue("orderedListItem", "listLeftInset", defaultValue: markdownListLeftInset)
             
             let listParagraph = NSMutableParagraphStyle()
             listParagraph.headIndent = leftInset + bulletIndent
             listParagraph.firstLineHeadIndent = leftInset
-            listParagraph.paragraphSpacing = spacingAfter
+            listParagraph.paragraphSpacing = getRuleValue("orderedListItem", "marginBottom", defaultValue: spacingAfter)
             listParagraph.paragraphSpacingBefore = spacingBefore
-            listParagraph.lineSpacing = markdownLineSpacing
+            listParagraph.lineSpacing = getRuleValue("orderedListItem", "lineHeight", defaultValue: markdownLineSpacing)
             
+            attributes[.font] = itemFont
+            attributes[.foregroundColor] = itemColor
             attributes[.paragraphStyle] = listParagraph
             
             let result = NSMutableAttributedString(string: prefix, attributes: attributes)
@@ -300,21 +366,25 @@ class MarkdownView: UITextView {
         if let bulletMatch = text.range(of: "^[-*+]\\s+", options: .regularExpression) {
             let content = String(text[bulletMatch.upperBound...])
             
-
+            // Apply rules for list items
+            let itemFont = applyRulesToFont("listItem", baseSize: fontSize)
+            let itemColor = applyRulesToColor("listItem", defaultColor: color)
             
             let bulletPrefix = "• "
             
-            let bulletSize = (bulletPrefix as NSString).size(withAttributes: [.font: font])
-            let bulletIndent = markdownBulletIndent > 0 ? markdownBulletIndent : bulletSize.width
-            let leftInset = markdownListLeftInset
+            let bulletSize = (bulletPrefix as NSString).size(withAttributes: [.font: itemFont])
+            let bulletIndent = getRuleValue("listItem", "bulletIndent", defaultValue: markdownBulletIndent > 0 ? markdownBulletIndent : bulletSize.width)
+            let leftInset = getRuleValue("listItem", "listLeftInset", defaultValue: markdownListLeftInset)
             
             let bulletParagraph = NSMutableParagraphStyle()
             bulletParagraph.headIndent = leftInset + bulletIndent
             bulletParagraph.firstLineHeadIndent = leftInset
-            bulletParagraph.paragraphSpacing = spacingAfter
+            bulletParagraph.paragraphSpacing = getRuleValue("listItem", "marginBottom", defaultValue: spacingAfter)
             bulletParagraph.paragraphSpacingBefore = spacingBefore
-            bulletParagraph.lineSpacing = markdownLineSpacing
+            bulletParagraph.lineSpacing = getRuleValue("listItem", "lineHeight", defaultValue: markdownLineSpacing)
             
+            attributes[.font] = itemFont
+            attributes[.foregroundColor] = itemColor
             attributes[.paragraphStyle] = bulletParagraph
             
             let result = NSMutableAttributedString(string: bulletPrefix, attributes: attributes)
@@ -328,16 +398,29 @@ class MarkdownView: UITextView {
     private func applyInlineFormatting(to text: String, baseAttributes: [NSAttributedString.Key: Any], boldFont: UIFont, italicFont: UIFont) -> NSAttributedString {
         let result = NSMutableAttributedString(string: text, attributes: baseAttributes)
         
+        // Apply link patterns first (they need special handling)
         applyLinkPattern(to: result, baseAttributes: baseAttributes)
         
-        applyPattern("\\*\\*(.+?)\\*\\*|__(.+?)__", to: result, attribute: .font, value: boldFont)
+        // Apply bold formatting using rules
+        let strongFont = applyRulesToFont("strong", baseSize: boldFont.pointSize)
+        let strongColor = applyRulesToColor("strong", defaultColor: baseAttributes[.foregroundColor] as? UIColor ?? UIColor.black)
+        applyPatternWithColor("\\*\\*(.+?)\\*\\*|__(.+?)__", to: result, font: strongFont, color: strongColor)
         
-        applyPattern("(?<!\\*)\\*(?!\\*)(.+?)(?<!\\*)\\*(?!\\*)|(?<!_)_(?!_)(.+?)(?<!_)_(?!_)", to: result, attribute: .font, value: italicFont)
+        // Apply italic formatting using rules
+        let emFont = applyRulesToFont("em", baseSize: italicFont.pointSize)
+        let emColor = applyRulesToColor("em", defaultColor: baseAttributes[.foregroundColor] as? UIColor ?? UIColor.black)
+        applyPatternWithColor("(?<!\\*)\\*(?!\\*)(.+?)(?<!\\*)\\*(?!\\*)|(?<!_)_(?!_)(.+?)(?<!_)_(?!_)", to: result, font: emFont, color: emColor)
         
-        if let monoFont = UIFont(name: "Menlo", size: (baseAttributes[.font] as? UIFont)?.pointSize ?? 16) {
-            applyPattern("`(.+?)`", to: result, attribute: .font, value: monoFont)
-        }
+        // Apply strikethrough formatting using rules (~~text~~)
+        let strikeColor = applyRulesToColor("strikethrough", defaultColor: baseAttributes[.foregroundColor] as? UIColor ?? UIColor.black)
+        applyStrikethroughPattern("~~(.+?)~~", to: result, color: strikeColor)
         
+        // Apply inline code formatting using rules
+        let codeFont = applyRulesToFont("codeInline", baseSize: (baseAttributes[.font] as? UIFont)?.pointSize ?? 16)
+        let codeColor = applyRulesToColor("codeInline", defaultColor: UIColor.black)
+        let codeBgColor = getRuleValue("codeInline", "backgroundColor", defaultValue: "#F5F5F5")
+        applyCodePattern("`(.+?)`", to: result, font: codeFont, color: codeColor, backgroundColor: codeBgColor)
+    
         return result
     }
     
@@ -412,6 +495,97 @@ class MarkdownView: UITextView {
             let formattedContent = NSAttributedString(string: content, attributes: newAttributes)
             
             // Replace the entire match (including markers) with just the formatted content
+            attributedString.replaceCharacters(in: match.range, with: formattedContent)
+        }
+    }
+    
+    private func applyPatternWithColor(_ pattern: String, to attributedString: NSMutableAttributedString, font: UIFont, color: UIColor) {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: []) else { return }
+        
+        let fullRange = NSRange(location: 0, length: attributedString.length)
+        let matches = regex.matches(in: attributedString.string, options: [], range: fullRange)
+        
+        for match in matches.reversed() {
+            var contentRange: NSRange?
+            for i in 1..<match.numberOfRanges {
+                let range = match.range(at: i)
+                if range.location != NSNotFound {
+                    contentRange = range
+                    break
+                }
+            }
+            
+            guard let actualContentRange = contentRange else { continue }
+            
+            let content = (attributedString.string as NSString).substring(with: actualContentRange)
+            
+            var newAttributes = attributedString.attributes(at: actualContentRange.location, effectiveRange: nil)
+            newAttributes[.font] = font
+            newAttributes[.foregroundColor] = color
+            
+            let formattedContent = NSAttributedString(string: content, attributes: newAttributes)
+            attributedString.replaceCharacters(in: match.range, with: formattedContent)
+        }
+    }
+    
+    private func applyCodePattern(_ pattern: String, to attributedString: NSMutableAttributedString, font: UIFont, color: UIColor, backgroundColor: String?) {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: []) else { return }
+        
+        let fullRange = NSRange(location: 0, length: attributedString.length)
+        let matches = regex.matches(in: attributedString.string, options: [], range: fullRange)
+        
+        for match in matches.reversed() {
+            var contentRange: NSRange?
+            for i in 1..<match.numberOfRanges {
+                let range = match.range(at: i)
+                if range.location != NSNotFound {
+                    contentRange = range
+                    break
+                }
+            }
+            
+            guard let actualContentRange = contentRange else { continue }
+            
+            let content = (attributedString.string as NSString).substring(with: actualContentRange)
+            
+            var newAttributes = attributedString.attributes(at: actualContentRange.location, effectiveRange: nil)
+            newAttributes[.font] = font
+            newAttributes[.foregroundColor] = color
+            
+            if let bgColorStr = backgroundColor, let bgColor = resolveColor(bgColorStr) {
+                newAttributes[.backgroundColor] = bgColor
+            }
+            
+            let formattedContent = NSAttributedString(string: content, attributes: newAttributes)
+            attributedString.replaceCharacters(in: match.range, with: formattedContent)
+        }
+    }
+    
+    private func applyStrikethroughPattern(_ pattern: String, to attributedString: NSMutableAttributedString, color: UIColor) {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: []) else { return }
+        
+        let fullRange = NSRange(location: 0, length: attributedString.length)
+        let matches = regex.matches(in: attributedString.string, options: [], range: fullRange)
+        
+        for match in matches.reversed() {
+            var contentRange: NSRange?
+            for i in 1..<match.numberOfRanges {
+                let range = match.range(at: i)
+                if range.location != NSNotFound {
+                    contentRange = range
+                    break
+                }
+            }
+            
+            guard let actualContentRange = contentRange else { continue }
+            
+            let content = (attributedString.string as NSString).substring(with: actualContentRange)
+            
+            var newAttributes = attributedString.attributes(at: actualContentRange.location, effectiveRange: nil)
+            newAttributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+            newAttributes[.foregroundColor] = color
+            
+            let formattedContent = NSAttributedString(string: content, attributes: newAttributes)
             attributedString.replaceCharacters(in: match.range, with: formattedContent)
         }
     }
@@ -503,6 +677,94 @@ class MarkdownView: UITextView {
         let size = self.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
         let minHeight = markdownFontSize * 1.5
         return CGSize(width: size.width, height: max(size.height, minHeight))
+    }
+    
+    // MARK: - Rules Parsing and Application
+    
+    private func parseAndApplyRules() {
+        guard !markdownRulesJson.isEmpty else {
+            parsedRules = [:]
+            return
+        }
+        
+        guard let data = markdownRulesJson.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: [String: Any]] else {
+            parsedRules = [:]
+            return
+        }
+        
+        parsedRules = json
+        renderContent()
+    }
+    
+    private func getRuleValue<T>(_ elementType: String, _ key: String, defaultValue: T) -> T {
+        guard let rule = parsedRules[elementType],
+              let value = rule[key] as? T else {
+            return defaultValue
+        }
+        return value
+    }
+    
+    private func applyRulesToFont(_ elementType: String, baseSize: CGFloat) -> UIFont {
+        let fontSize: CGFloat = getRuleValue(elementType, "fontSize", defaultValue: baseSize)
+        let fontFamily: String? = getRuleValue(elementType, "fontFamily", defaultValue: nil as String?)
+        let fontWeight: String? = getRuleValue(elementType, "fontWeight", defaultValue: nil as String?)
+        let fontStyle: String? = getRuleValue(elementType, "fontStyle", defaultValue: nil as String?)
+        
+        if let family = fontFamily, !family.isEmpty {
+            if let customFont = UIFont(name: family, size: fontSize) {
+                return applyFontTraits(customFont, weight: fontWeight, style: fontStyle)
+            }
+        }
+        
+        // Apply weight and style to system font
+        var font = UIFont.systemFont(ofSize: fontSize)
+        if let weight = fontWeight {
+            if weight == "bold" || weight == "700" || weight == "800" || weight == "900" {
+                font = UIFont.boldSystemFont(ofSize: fontSize)
+            }
+        }
+        if let style = fontStyle, style == "italic" {
+            font = UIFont.italicSystemFont(ofSize: fontSize)
+        }
+        
+        return font
+    }
+    
+    private func applyFontTraits(_ font: UIFont, weight: String?, style: String?) -> UIFont {
+        var traits: UIFontDescriptor.SymbolicTraits = []
+        
+        if let w = weight, (w == "bold" || w == "700" || w == "800" || w == "900") {
+            traits.insert(.traitBold)
+        }
+        if let s = style, s == "italic" {
+            traits.insert(.traitItalic)
+        }
+        
+        if let descriptor = font.fontDescriptor.withSymbolicTraits(traits) {
+            return UIFont(descriptor: descriptor, size: font.pointSize)
+        }
+        
+        return font
+    }
+    
+    private func applyRulesToParagraphStyle(_ elementType: String, base: NSMutableParagraphStyle) -> NSMutableParagraphStyle {
+        let style = NSMutableParagraphStyle()
+        style.lineSpacing = base.lineSpacing
+        style.paragraphSpacing = getRuleValue(elementType, "marginBottom", defaultValue: base.paragraphSpacing)
+        style.paragraphSpacingBefore = getRuleValue(elementType, "marginTop", defaultValue: base.paragraphSpacingBefore)
+        style.firstLineHeadIndent = base.firstLineHeadIndent
+        style.headIndent = base.headIndent
+        
+        return style
+    }
+    
+    private func applyRulesToColor(_ elementType: String, defaultColor: UIColor) -> UIColor {
+        let colorStr: String? = getRuleValue(elementType, "color", defaultValue: nil)
+        if let str = colorStr, let color = resolveColor(str) {
+            return color
+        }
+        return defaultColor
     }
 }
 

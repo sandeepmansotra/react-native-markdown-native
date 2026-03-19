@@ -14,9 +14,9 @@ A high-performance, native Markdown rendering library for React Native that uses
 ## Installation
 
 ```bash
-yarn add file:./modules/react-native-markdown-native
-# or if it was an npm package:
-# yarn add react-native-markdown-native
+npm install react-native-markdown-native
+# or
+yarn add react-native-markdown-native
 ```
 
 ### iOS Setup
